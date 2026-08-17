@@ -144,12 +144,31 @@ func Large(treatment, control Arm) bool {
 	return left.Cmp(right) >= 0
 }
 
+// pointingTheRightWay reports whether the treatment moved the metric the way it was
+// meant to move. The squared statistic is a magnitude only and has no sign, so this is
+// the second half of significance: a difference that is large is not yet a win, because
+// the same square is shared by a loss of the same size. The direction has to agree with
+// the metric's own before the move is called significant.
+func pointingTheRightWay(d Direction, want model.Direction) bool {
+	switch want {
+	case model.DirectionUp:
+		return d == DirectionUp
+	case model.DirectionDown:
+		return d == DirectionDown
+	default:
+		return false
+	}
+}
+
 // Compare holds one treatment against the control for one metric.
 //
 // The statistic is worked out from the difference between the two arms, so a
 // comparison that reaches the threshold has been shown to be a real move rather than
-// noise, and that is what significance means here. The direction is recorded next to
-// it for the boards to print.
+// noise, and that is what significance means here. But a real move can be the wrong way:
+// the square has thrown the sign away, so the direction is read separately, from the
+// counts, and only a move that points the way the metric is supposed to move is
+// significant. A large move the other way is still a real move, which is exactly what a
+// loss is.
 func Compare(treatment, control Arm, want model.Direction) Comparison {
 	out := Comparison{
 		Treatment:     treatment,
@@ -166,7 +185,7 @@ func Compare(treatment, control Arm, want model.Direction) Comparison {
 	default:
 		out.Direction = DirectionFlat
 	}
-	out.Significant = out.Large
+	out.Significant = out.Large && pointingTheRightWay(out.Direction, want)
 	return out
 }
 
