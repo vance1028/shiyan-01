@@ -146,10 +146,9 @@ func Large(treatment, control Arm) bool {
 
 // Compare holds one treatment against the control for one metric.
 //
-// The statistic is worked out from the difference between the two arms, so a
-// comparison that reaches the threshold has been shown to be a real move rather than
-// noise, and that is what significance means here. The direction is recorded next to
-// it for the boards to print.
+// A difference counts as significant only when it is both large enough to believe and
+// pointing the way the metric is supposed to move. The magnitude on its own cannot
+// tell a win from a loss, because it is a square.
 func Compare(treatment, control Arm, want model.Direction) Comparison {
 	out := Comparison{
 		Treatment:     treatment,
@@ -166,8 +165,18 @@ func Compare(treatment, control Arm, want model.Direction) Comparison {
 	default:
 		out.Direction = DirectionFlat
 	}
-	out.Significant = out.Large
+	out.Significant = out.Large && movedTheRightWay(out.Direction, want)
 	return out
+}
+
+// movedTheRightWay reports whether a direction is the one the metric wanted.
+func movedTheRightWay(got Direction, want model.Direction) bool {
+	switch want {
+	case model.DirectionDown:
+		return got == DirectionDown
+	default:
+		return got == DirectionUp
+	}
 }
 
 // SRM reports whether the traffic actually split the way it was configured to.
